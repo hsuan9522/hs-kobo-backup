@@ -20,7 +20,7 @@ if [ ! -f "$PROJECT_DIR/vendor/lib/libsqlite3.so.0" ]; then
     echo "找不到 SQLite runtime library：$PROJECT_DIR/vendor/lib/libsqlite3.so.0" >&2
     exit 1
 fi
-if [ ! -x "$PROJECT_DIR/vendor/fbink/fbink" ]; then
+if [ ! -f "$PROJECT_DIR/vendor/fbink/fbink" ]; then
     echo "找不到 FBInk binary：$PROJECT_DIR/vendor/fbink/fbink" >&2
     exit 1
 fi
