@@ -24,6 +24,11 @@ if [ ! -f "$PROJECT_DIR/vendor/lib/libfbink.so.0" ]; then
     echo "找不到 FBInk library：$PROJECT_DIR/vendor/lib/libfbink.so.0" >&2
     exit 1
 fi
+if [ ! -f "$PROJECT_DIR/vendor/include/fbink.h" ]; then
+    echo "找不到 FBInk header：$PROJECT_DIR/vendor/include/fbink.h" >&2
+    exit 1
+fi
+(cd "$PROJECT_DIR/vendor" && sha256sum -c SHA256SUMS)
 
 mkdir -p "$NM_DIR" "$BACKUP_DIR" "$NICKEL_HS_DIR/lib" "$NICKEL_HS_DIR/bin" "$OUTPUT_DIR"
 printf '%s\n' "$PACKAGE_VERSION" > "$BACKUP_DIR/VERSION"
