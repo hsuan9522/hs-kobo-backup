@@ -8,7 +8,7 @@ FBINK_NOTIFY="${FOLDER}/bin/fbink-notify"
 FBINK_LIBRARY="${FOLDER}/lib/libfbink.so.0"
 
 showStatus() {
-    if [ -x "$FBINK_NOTIFY" ]; then
+    if [ "${HS_KOBO_BACKUP_SILENT:-0}" != "1" ] && [ -x "$FBINK_NOTIFY" ]; then
         "$FBINK_NOTIFY" "$FBINK_LIBRARY" "$1" 2>/dev/null || true
     fi
 }

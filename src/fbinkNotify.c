@@ -44,10 +44,12 @@ int main(int argc, char** argv)
 	FBInkConfig config;
 	memset(&config, 0, sizeof(config));
 	config.row = -2;
+	config.is_centered = true;
+	config.voffset = -2;
 	config.is_quiet = true;
 
 	int result = init_fn(fbfd, &config);
-	if (result == 0) {
+	if (result >= 0) {
 		result = print_fn(fbfd, argv[2], &config);
 		wait_fn(fbfd, 0);
 	}

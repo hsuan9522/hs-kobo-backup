@@ -156,9 +156,30 @@ hs-kobo-backup/
 
 - `src/`：安裝到 Kobo 後執行的 scripts 與 NickelMenu 設定。`sync.sh`
   負責 dispatch，Books、Analytics 和 Bookmarks 的同步邏輯分別位於各自檔案。
-- `assets/`：首次執行時使用的空白資料庫模板。
+- `assets/`：首次執行時使用的空白資料庫模板，以及備份流程的 loading/failed 圖。
 - `vendor/`：Kobo ARM 平台使用的 SQLite executable 與 shared library。
 - `build.sh`：組合上述檔案並產生安裝包。
+
+## 畫面 snapshot 與 notification
+
+安裝包會提供共用的 `fbink-util`：
+
+```text
+/mnt/onboard/.adds/nickel-hs/bin/fbink-util LIBRARY snapshot FILE
+/mnt/onboard/.adds/nickel-hs/bin/fbink-util LIBRARY image FILE --center
+/mnt/onboard/.adds/nickel-hs/bin/fbink-util LIBRARY restore FILE
+/mnt/onboard/.adds/nickel-hs/bin/fbink-util LIBRARY text TEXT
+```
+
+`runBackup.sh` 使用這個工具的完整流程是：
+
+1. 備份目前 framebuffer 到 `/tmp/hs-kobo-backup-screen.bin`
+2. 在螢幕靠近底部中央顯示 `Syncing...`
+3. 執行 `sync.sh all`
+4. 成功時立即 restore 原畫面
+5. 失敗時在螢幕靠近底部中央顯示 `Sync failed. Check log.` 3 秒，再 restore 原畫面
+6. restore 完成後刪除暫存 snapshot，然後結束 backup
+
 
 ## Release 與 Reading Calendar 連動
 

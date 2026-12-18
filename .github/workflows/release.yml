@@ -18,20 +18,29 @@ jobs:
   release:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/koreader/koxtoolchain:kobo-latest
+      options: --user 0
 
     steps:
       - name: Checkout source
         uses: actions/checkout@v6
 
-      - name: Install ARM cross compiler
+      - name: Install Kobo cross compiler
         run: |
           sudo apt-get update
-          sudo apt-get install --yes gcc-arm-linux-gnueabihf
+          sudo apt-get install --yes zstd
+          curl -fL \
+            "https://github.com/koreader/koxtoolchain/releases/download/2026.08/kobo.tar.zst" \
+            -o /tmp/kobo.tar.zst
+          mkdir -p /tmp/koxtoolchain-kobo
+          zstd -d -c /tmp/kobo.tar.zst | tar -xf - -C /tmp/koxtoolchain-kobo
+          echo "/tmp/koxtoolchain-kobo/x-tools/arm-kobo-linux-gnueabihf/bin" >> "${GITHUB_PATH}"
+          echo "KOBO_CC=/tmp/koxtoolchain-kobo/x-tools/arm-kobo-linux-gnueabihf/bin/arm-kobo-linux-gnueabihf-gcc" >> "${GITHUB_ENV}"
 
       - name: Build KoboRoot.tgz
         env:
           PACKAGE_VERSION: ${{ github.ref_name }}
-          KOBO_CC: arm-linux-gnueabihf-gcc
         shell: bash
         run: ./build.sh
 

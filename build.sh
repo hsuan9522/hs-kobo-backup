@@ -16,6 +16,7 @@ NM_DIR="$ONBOARD_DIR/.adds/nm"
 NICKEL_HS_DIR="$ONBOARD_DIR/.adds/nickel-hs"
 BACKUP_DIR="$NICKEL_HS_DIR/backup"
 FBINK_NOTIFY="$NICKEL_HS_DIR/bin/fbink-notify"
+FBINK_UTIL="$NICKEL_HS_DIR/bin/fbink-util"
 
 if [ ! -f "$PROJECT_DIR/vendor/lib/libsqlite3.so.0" ]; then
     echo "找不到 SQLite runtime library：$PROJECT_DIR/vendor/lib/libsqlite3.so.0" >&2
@@ -32,11 +33,7 @@ fi
 if [ -n "${KOBO_CC:-}" ]; then
     CC="$KOBO_CC"
 elif [ -z "${CC:-}" ]; then
-    if command -v arm-kobo-linux-gnueabihf-gcc >/dev/null 2>&1; then
-        CC=arm-kobo-linux-gnueabihf-gcc
-    else
-        CC=arm-linux-gnueabihf-gcc
-    fi
+    CC=arm-kobo-linux-gnueabihf-gcc
 fi
 if ! command -v "$CC" >/dev/null 2>&1; then
     echo "找不到 Kobo ARM C compiler：$CC" >&2
@@ -64,11 +61,21 @@ cp -p "$PROJECT_DIR/src/runBackup.sh" "$BACKUP_DIR/"
 "$CC" -I"$PROJECT_DIR/vendor/include" -DFBINK_SHAREDLIB \
     -o "$FBINK_NOTIFY" "$PROJECT_DIR/src/fbinkNotify.c" -ldl
 
+if command -v readelf >/dev/null 2>&1; then
+    if readelf -V "$FBINK_NOTIFY" | grep -Eq 'GLIBC_(2\.(3[2-9]|[4-9][0-9]))'; then
+        echo "fbink-notify binary requires GLIBC 2.32 or newer." >&2
+        exit 1
+    fi
+fi
+"$CC" -I"$PROJECT_DIR/vendor/include" -DFBINK_SHAREDLIB \
+    -o "$FBINK_UTIL" "$PROJECT_DIR/src/fbinkUtil.c" -ldl
+
 chmod +x "$NM_DIR/hsBackup"
 chmod +x "$NICKEL_HS_DIR/sqlite3"
 chmod 755 "$NICKEL_HS_DIR/lib/libsqlite3.so.0"
 chmod 755 "$NICKEL_HS_DIR/lib/libfbink.so.0"
 chmod 755 "$FBINK_NOTIFY"
+chmod 755 "$FBINK_UTIL"
 chmod +x "$BACKUP_DIR/sync.sh"
 chmod +x "$BACKUP_DIR/syncBooks.sh"
 chmod +x "$BACKUP_DIR/syncAnalytics.sh"
