@@ -18,9 +18,6 @@ jobs:
   release:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
-    container:
-      image: ghcr.io/koreader/koxtoolchain:kobo-latest
-      options: --user 0
 
     steps:
       - name: Checkout source
