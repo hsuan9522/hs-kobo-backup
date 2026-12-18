@@ -10,10 +10,19 @@ mkdir -p "$LOG_DIR"
 exec >"$LOG_FILE" 2>&1
 echo "=== HS Kobo Backup started: $(date) ==="
 
+FBINK_NOTIFY="$NICKEL_HS_DIR/bin/fbink-notify"
+FBINK_LIBRARY="$NICKEL_HS_DIR/lib/libfbink.so.0"
+
+notifyUser() {
+    if [ -x "$FBINK_NOTIFY" ]; then
+        "$FBINK_NOTIFY" "$FBINK_LIBRARY" "$1" 2>/dev/null || true
+    fi
+}
+
 showFailure() {
     status=$?
-    if [ "$status" -ne 0 ] && command -v fbink >/dev/null 2>&1; then
-        fbink -qpm -y -2 "HS Kobo Backup failed. Check logs."
+    if [ "$status" -ne 0 ]; then
+        notifyUser "HS Kobo Backup failed. Check logs."
     fi
 }
 trap showFailure EXIT
@@ -21,6 +30,4 @@ trap showFailure EXIT
 "$BACKUP_DIR/sync.sh" all
 
 echo "=== HS Kobo Backup completed: $(date) ==="
-if command -v fbink >/dev/null 2>&1; then
-    fbink -qpm -y -2 "HS Kobo Backup completed."
-fi
+notifyUser "HS Kobo Backup completed."
