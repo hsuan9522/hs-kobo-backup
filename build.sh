@@ -20,8 +20,13 @@ if [ ! -f "$PROJECT_DIR/vendor/lib/libsqlite3.so.0" ]; then
     echo "找不到 SQLite runtime library：$PROJECT_DIR/vendor/lib/libsqlite3.so.0" >&2
     exit 1
 fi
+if [ ! -x "$PROJECT_DIR/vendor/fbink/fbink" ]; then
+    echo "找不到 FBInk binary：$PROJECT_DIR/vendor/fbink/fbink" >&2
+    exit 1
+fi
+(cd "$PROJECT_DIR/vendor/fbink" && sha256sum -c SHA256SUMS)
 
-mkdir -p "$NM_DIR" "$BACKUP_DIR" "$NICKEL_HS_DIR/lib" "$OUTPUT_DIR"
+mkdir -p "$NM_DIR" "$BACKUP_DIR" "$NICKEL_HS_DIR/lib" "$NICKEL_HS_DIR/bin" "$OUTPUT_DIR"
 printf '%s\n' "$PACKAGE_VERSION" > "$BACKUP_DIR/VERSION"
 
 cp -p "$PROJECT_DIR/src/hsBackup" "$NM_DIR/"
@@ -30,6 +35,12 @@ cp -p "$PROJECT_DIR/src/hsBackup" "$NM_DIR/"
 cp -p "$PROJECT_DIR/assets/HsKobo.sqlite.template" "$NICKEL_HS_DIR/"
 cp -p "$PROJECT_DIR/vendor/sqlite3" "$NICKEL_HS_DIR/"
 cp -p "$PROJECT_DIR/vendor/lib/libsqlite3.so.0" "$NICKEL_HS_DIR/lib/"
+cp -p "$PROJECT_DIR/vendor/fbink/fbink" "$NICKEL_HS_DIR/bin/fbink"
+cp -p "$PROJECT_DIR/vendor/fbink/LICENSE" "$NICKEL_HS_DIR/bin/LICENSE"
+cp -p "$PROJECT_DIR/vendor/fbink/CREDITS" "$NICKEL_HS_DIR/bin/CREDITS"
+cp -p "$PROJECT_DIR/vendor/fbink/README.md" "$NICKEL_HS_DIR/bin/README.md"
+cp -p "$PROJECT_DIR/vendor/fbink/VERSION" "$NICKEL_HS_DIR/bin/VERSION"
+cp -p "$PROJECT_DIR/vendor/fbink/SHA256SUMS" "$NICKEL_HS_DIR/bin/SHA256SUMS"
 cp -p "$PROJECT_DIR/src/env.sh" "$BACKUP_DIR/"
 cp -p "$PROJECT_DIR/src/sync.sh" "$BACKUP_DIR/"
 cp -p "$PROJECT_DIR/src/syncBooks.sh" "$BACKUP_DIR/"
@@ -39,6 +50,7 @@ cp -p "$PROJECT_DIR/src/runBackup.sh" "$BACKUP_DIR/"
 
 chmod +x "$NM_DIR/hsBackup"
 chmod +x "$NICKEL_HS_DIR/sqlite3"
+chmod 755 "$NICKEL_HS_DIR/bin/fbink"
 chmod 755 "$NICKEL_HS_DIR/lib/libsqlite3.so.0"
 chmod +x "$BACKUP_DIR/sync.sh"
 chmod +x "$BACKUP_DIR/syncBooks.sh"
