@@ -23,9 +23,15 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v6
 
+      - name: Install ARM cross compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes gcc-arm-linux-gnueabihf
+
       - name: Build KoboRoot.tgz
         env:
           PACKAGE_VERSION: ${{ github.ref_name }}
+          KOBO_CC: arm-linux-gnueabihf-gcc
         shell: bash
         run: ./build.sh
 

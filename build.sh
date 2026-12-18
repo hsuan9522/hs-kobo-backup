@@ -32,7 +32,11 @@ fi
 if [ -n "${KOBO_CC:-}" ]; then
     CC="$KOBO_CC"
 elif [ -z "${CC:-}" ]; then
-    CC=arm-kobo-linux-gnueabihf-gcc
+    if command -v arm-kobo-linux-gnueabihf-gcc >/dev/null 2>&1; then
+        CC=arm-kobo-linux-gnueabihf-gcc
+    else
+        CC=arm-linux-gnueabihf-gcc
+    fi
 fi
 if ! command -v "$CC" >/dev/null 2>&1; then
     echo "找不到 Kobo ARM C compiler：$CC" >&2
