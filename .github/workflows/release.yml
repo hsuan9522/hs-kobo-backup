@@ -2,6 +2,8 @@ name: Build and release
 
 on:
   push:
+    branches:
+      - master
     tags:
       - "v*"
   workflow_dispatch:
@@ -11,19 +13,75 @@ on:
         required: true
         type: string
 
+# 同一個分支有新推送時，自動取消尚未跑完的舊任務（Tag 發布與手動觸發不取消）
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref_type != 'tag' }}
+
 permissions:
   contents: write
+  actions: read
 
 jobs:
-  release:
-    if: github.event_name == 'push'
+  # 階段一：不管是推 master 還是推 Tag，都先執行編譯驗證
+  build:
+    if: ${{ !github.event.deleted && github.event_name == 'push' }}
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout source
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      # 防呆檢查 1：確認 Tag 格式正確且指向 master 上的 Commit
+      - name: Check release tag
+        if: github.ref_type == 'tag'
+        id: release_commit
+        shell: bash
+        run: |
+          if [[ ! "${GITHUB_REF_NAME}" =~ ^v[0-9]+(\.[0-9]+)*$ ]]; then
+            echo "Invalid release tag: ${GITHUB_REF_NAME}" >&2
+            exit 1
+          fi
+          git merge-base --is-ancestor HEAD origin/master || {
+            echo "The tag must point to a commit on master." >&2
+            exit 1
+          }
+          echo "sha=$(git rev-parse HEAD)" >> "${GITHUB_OUTPUT}"
+
+      # 防呆檢查 2：確認這個 Commit 在 master 上已經成功 Build 過了
+      - name: Confirm master build succeeded for this commit
+        if: github.ref_type == 'tag'
+        uses: actions/github-script@v7
+        env:
+          RELEASE_COMMIT: ${{ steps.release_commit.outputs.sha }}
+        with:
+          script: |
+            const runs = await github.paginate(github.rest.actions.listWorkflowRuns, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: "release.yml", // 請確保此檔案名稱為 release.yml
+              branch: "master",
+              event: "push",
+              head_sha: process.env.RELEASE_COMMIT,
+              status: "success",
+              per_page: 100
+            });
+            if (!runs.length) {
+              core.setFailed("No successful master build exists for the tagged commit.");
+            }
+
+      # 快取下載好的預編譯工具鏈
+      - name: Cache Kobo cross compiler
+        id: cache-compiler
+        uses: actions/cache@v4
+        with:
+          path: /tmp/koxtoolchain-kobo
+          key: koxtoolchain-kobo-2026.08
 
       - name: Install Kobo cross compiler
+        if: steps.cache-compiler.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install --yes zstd
@@ -32,14 +90,39 @@ jobs:
             -o /tmp/kobo.tar.zst
           mkdir -p /tmp/koxtoolchain-kobo
           zstd -d -c /tmp/kobo.tar.zst | tar -xf - -C /tmp/koxtoolchain-kobo
+
+      - name: Set compiler environment
+        run: |
           echo "/tmp/koxtoolchain-kobo/x-tools/arm-kobo-linux-gnueabihf/bin" >> "${GITHUB_PATH}"
           echo "KOBO_CC=/tmp/koxtoolchain-kobo/x-tools/arm-kobo-linux-gnueabihf/bin/arm-kobo-linux-gnueabihf-gcc" >> "${GITHUB_ENV}"
 
       - name: Build KoboRoot.tgz
         env:
-          PACKAGE_VERSION: ${{ github.ref_name }}
+          PACKAGE_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}
         shell: bash
         run: ./build.sh
+
+      # 只有推 Tag 時才上傳產物給下一個 release job 使用
+      - name: Upload KoboRoot.tgz
+        if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: KoboRoot
+          path: dist/KoboRoot.tgz
+          if-no-files-found: error
+
+  # 階段二：只有推 Tag 且 build 成功時，才正式建立 GitHub Release
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download KoboRoot.tgz
+        uses: actions/download-artifact@v4
+        with:
+          name: KoboRoot
+          path: dist
 
       - name: Create GitHub Release
         env:
@@ -51,11 +134,15 @@ jobs:
             --generate-notes \
             --title "${GITHUB_REF_NAME}"
 
+  # 階段三：Release 建立成功後（或手動觸發時），通知 Calendar 專案
   trigger-calendar:
     needs: release
     if: >-
-      always() &&
-      (needs.release.result == 'success' || needs.release.result == 'skipped')
+      !github.event.deleted &&
+      (
+        (github.event_name == 'workflow_dispatch') ||
+        (github.ref_type == 'tag' && needs.release.result == 'success')
+      )
     runs-on: ubuntu-latest
 
     steps:
